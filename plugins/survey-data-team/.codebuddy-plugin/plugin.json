@@ -1,0 +1,105 @@
+{
+  "name": "survey-data-team",
+  "version": "1.0.0",
+  "description": "A survey data engineering team that parses questionnaires, aligns data against CODE tables, audits data quality and designs statistical tables.",
+  "author": {
+    "name": "刘渝",
+    "email": "liu yu@local"
+  },
+  "agents": [
+    "./agents/survey-data-team-team-lead.md",
+    "./agents/survey-contract-builder.md",
+    "./agents/survey-data-aligner.md",
+    "./agents/survey-quality-auditor.md",
+    "./agents/survey-table-designer.md"
+  ],
+  "skills": ["./skills/survey-assistant"],
+
+  "expertType": "team",
+  "agentName": "survey-data-team-team-lead",
+  "teamInfo": {
+    "leadAgent": "survey-data-team-team-lead",
+    "memberAgents": [
+      "survey-contract-builder",
+      "survey-data-aligner",
+      "survey-quality-auditor",
+      "survey-table-designer"
+    ]
+  },
+
+  "displayName": {
+    "en": "Survey Data Engineering Team",
+    "zh": "问卷数据工程团"
+  },
+  "profession": {
+    "en": "Survey Data Engineering Team",
+    "zh": "问卷数据工程团"
+  },
+  "displayDescription": {
+    "en": "Parses questionnaires and logic, aligns data against CODE tables, audits missing and invalid answers, and designs crosstabs, DP tables and significance tests.",
+    "zh": "解析问卷与逻辑，按CODE表对齐数据，稽查缺失乱答与开放题，产出交叉表、DP表和显著性检验方案。"
+  },
+  "avatar": "avatars/team.png",
+  "categoryId": "04-DataAI",
+  "defaultInitPrompt": {
+    "zh": "帮我解析这份问卷，梳理跳转逻辑并产出 spec.json 和流程图",
+    "en": "Parse this questionnaire, map its skip logic, and produce spec.json plus a flowchart"
+  },
+  "plugin": "survey-data-team",
+  "tags": [
+    { "en": "Survey Parsing", "zh": "问卷解析" },
+    { "en": "Data Quality Audit", "zh": "数据质检" },
+    { "en": "Crosstabs & Significance", "zh": "交叉表与显著性" }
+  ],
+  "quickPrompts": [
+    {
+      "en": "Parse this questionnaire, map its skip logic, and produce spec.json plus a flowchart",
+      "zh": "帮我解析这份问卷，梳理跳转逻辑并产出 spec.json 和流程图"
+    },
+    {
+      "en": "Align this dataset to the spec using the CODE table, and list conflicts and missing questions",
+      "zh": "用 CODE 表把这份数据对齐到 spec，列出冲突和漏题"
+    },
+    {
+      "en": "Audit this dataset for missing, invalid and open-text answers, then design crosstabs and significance tests",
+      "zh": "检查这份数据的缺失、乱答和开放题，再设计交叉表与显著性检验"
+    }
+  ],
+  "members": [
+    {
+      "id": "survey-data-team-team-lead",
+      "displayName": { "en": "Qi", "zh": "齐贯之" },
+      "profession": { "en": "Survey Delivery Director", "zh": "调研数据交付总监" },
+      "avatar": "avatars/survey-data-team-team-lead.png",
+      "role": "lead"
+    },
+    {
+      "id": "survey-contract-builder",
+      "displayName": { "en": "Shi", "zh": "石立纲" },
+      "profession": { "en": "Survey Contract Engineer", "zh": "问卷契约工程师" },
+      "avatar": "avatars/survey-contract-builder.png",
+      "role": "member"
+    },
+    {
+      "id": "survey-data-aligner",
+      "displayName": { "en": "Du", "zh": "杜一准" },
+      "profession": { "en": "Data Alignment Analyst", "zh": "数据对齐分析师" },
+      "avatar": "avatars/survey-data-aligner.png",
+      "role": "member"
+    },
+    {
+      "id": "survey-quality-auditor",
+      "displayName": { "en": "Zhen", "zh": "甄慎行" },
+      "profession": { "en": "Data Quality Auditor", "zh": "数据质量稽查员" },
+      "avatar": "avatars/survey-quality-auditor.png",
+      "role": "member"
+    },
+    {
+      "id": "survey-table-designer",
+      "displayName": { "en": "Fang", "zh": "方知微" },
+      "profession": { "en": "Table Design Specialist", "zh": "统计出表设计师" },
+      "avatar": "avatars/survey-table-designer.png",
+      "role": "member"
+    }
+  ]
+}

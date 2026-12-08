@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.Python
+.pytest_cache/
+.venv/
+venv/
+
+# 编辑器 / 系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 运行产物（跑出来的结果不进仓库）
+out/
+*.log
+*.xlsx.tmp
+
+# WorkBuddy 本地临时
+.codebuddy-tmp/
+.created-by-session

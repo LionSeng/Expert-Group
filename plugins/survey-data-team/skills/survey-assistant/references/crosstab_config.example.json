@@ -1,0 +1,42 @@
+{
+  "_说明": "A7 出表配置样例。column_groups 决定列，rows 决定出哪些题，letter_rule 决定显著性字母。",
+
+  "title_tag": true,
+  "base_mode": "shown",
+
+  "letter_rule": null,
+  "_letter_rule": "默认 null = 不生成任何字母，只在 stats.json 输出 z 值与 p 值。公司模板的字母大小写规则无法从数据复现（大写 143 / 小写 33，p 值区间重叠），确认前不得启用。确认后填 {\"upper\": 0.05, \"lower\": 0.10} 这类阈值。",
+
+  "column_groups": [
+    {
+      "name": "性别",
+      "columns": [
+        {"label": "男", "filter": [{"q": "S2b", "codes": ["1"]}]},
+        {"label": "女", "filter": [{"q": "S2b", "codes": ["2"]}]}
+      ]
+    },
+    {
+      "name": "年龄",
+      "columns": [
+        {"label": "18-24岁", "filter": [{"q": "S2a", "codes": ["1"]}]},
+        {"label": "25-29岁", "filter": [{"q": "S2a", "codes": ["2"]}]},
+        {"label": "30-34岁", "filter": [{"q": "S2a", "codes": ["3"]}]},
+        {"label": "35岁及以上", "filter": [{"q": "S2a", "codes": ["4", "5", "6", "7"]}]}
+      ]
+    },
+    {
+      "name": "家庭月收入",
+      "columns": [
+        {"label": "1万以下", "filter": [{"q": "S3", "codes": ["1", "2"]}]},
+        {"label": "1-2万", "filter": [{"q": "S3", "codes": ["3", "4"]}]},
+        {"label": "2万以上", "filter": [{"q": "S3", "codes": ["5", "6", "7", "8"]}]}
+      ]
+    }
+  ],
+
+  "rows": ["S1", "S2a", "S2b", "S2d", "S2e", "S3", "Q1", "Q2a", "Q11", "Q13"],
+
+  "_rows": "留空则出全部有数据且有选项的题。题号必须在 spec 里存在，否则报错。",
+  "_filter": "filter 里每个条件是 {q: 题号, codes: [编码...]}（命中任一编码即算入）或 {col: 系统列名, values: [值...]}；多个条件之间是 AND。",
+  "_column_groups": "同 name 的连续列会合并成一个一级分组头，组内独立从 (A) 重新编号并只做组内比较。total 列由工具自动生成，不需要配置。"
+}

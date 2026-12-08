@@ -1,0 +1,12 @@
+{
+  "name": "my-experts",
+  "description": "my-experts marketplace (auto-generated)",
+  "plugins": [
+    {
+      "name": "survey-data-team",
+      "source": "./plugins/survey-data-team",
+      "description": "A survey data engineering team that parses questionnaires, aligns data against CODE tables, audits data quality and designs statistical tables.",
+      "version": "1.0.0"
+    }
+  ]
+}
