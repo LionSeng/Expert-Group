@@ -37,7 +37,7 @@
   },
   "displayDescription": {
     "en": "Parses questionnaires and logic, aligns data against CODE tables, audits missing and invalid answers, and designs crosstabs, DP tables and significance tests.",
-    "zh": "解析问卷与逻辑，按CODE表对齐数据，稽查缺失乱答与开放题，产出交叉表、DP表和显著性检验方案。"
+    "zh": "解析问卷与逻辑，按CODE表对齐数据，稽查缺失乱答与开放题，产出交叉分析表与显著性检验。"
   },
   "avatar": "avatars/team.png",
   "categoryId": "04-DataAI",

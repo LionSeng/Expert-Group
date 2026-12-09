@@ -17,10 +17,13 @@ sheet 顺序固定：目录 → 显著性 → 百分比 → 频数
     四边 SOLID #003399、列宽 A/B=132px C–L=106px、含字母行高 42.67px。
   - 不生成图表、条件格式、公式。超链接全部重建。
 
-**显著性字母大小写规则未定**：模板实测大写 143 / 小写 33，用合并方差两比例 z 检验
-重算后两组 p 值区间重叠，无法用统一 p 阈值切分。因此 `letter_rule` 默认为 None，
-**不生成任何字母**，只在 stats.json 里输出 z 值与 p 值。规则确认后由用户显式传入
-`{"upper": 0.05, "lower": 0.10}` 这类阈值才启用。
+显著性字母按 SPSS 定制表规则生成（IBM SPSS Statistics 官方文档「检验统计」选项卡）：
+- 指定两个显著性水平时，大写字母标识 p ≤ 较小水平，小写字母标识 p ≤ 较大水平；
+  默认 upper=0.05、lower=0.10，可在配置的 letter_rule 里覆盖。
+- 多重比较默认做 Bonferroni 校正：把 p 乘以同一一级分组内的比较对数后再与阈值比较
+  （等价于把 alpha 除以比较对数）；设 correction="none" 可关闭。
+- 字母出现在比例较高的一侧、指向比例较低的列，只在同一一级分组内部比较。
+- 显式把 letter_rule 设为 null 时才关闭字母，此时只输出 z 与 p。
 
 数值计算一律代码算，不依赖 LLM。z 检验用合并方差两比例检验，
 正态分布用 math.erf 实现（不依赖 scipy）。
@@ -120,15 +123,29 @@ def two_prop_z(x1: int, n1: int, x2: int, n2: int) -> Optional[Tuple[float, floa
     return z, p
 
 
-def letter_for(p: float, rule: Optional[Dict[str, float]]) -> Optional[str]:
-    """按规则决定字母大小写。rule 为 None 时不产出字母。"""
-    if not rule:
+def letter_for(p: float, rule: Optional[Dict[str, Any]],
+               n_comparisons: int = 1) -> Optional[str]:
+    """按 SPSS 规则决定字母大小写。
+
+    rule 为 None → 不产出字母。rule 为 dict 时：
+      - upper / lower：双显著性水平，默认 0.05 / 0.10。
+        p ≤ upper 用大写，否则 p ≤ lower 用小写。
+      - correction："bonferroni"（默认）把 p 乘以 n_comparisons 后比较；
+        "none" 直接用原始 p。
+
+    SPSS 官方定义：指定两个显著性水平时，大写标识 p ≤ 较小水平，
+    小写标识 p ≤ 较大水平；Bonferroni 校正按族系误差率调整。
+    """
+    if rule is None:
         return None
-    upper = rule.get("upper")
-    lower = rule.get("lower")
-    if upper is not None and p <= upper:
+    upper = rule.get("upper", 0.05)
+    lower = rule.get("lower", 0.10)
+    corr = rule.get("correction", "bonferroni")
+    if corr == "bonferroni" and n_comparisons > 1:
+        p = min(p * n_comparisons, 1.0)
+    if p <= upper:
         return "upper"
-    if lower is not None and p <= lower:
+    if p <= lower:
         return "lower"
     return None
 
@@ -346,6 +363,8 @@ def compute(ds: Dataset, spec: Spec, rows: List[RowSpec], col_defs: List[Column]
             letters_for_opt: List[List[str]] = [[] for _ in range(n_cols)]
             tests_for_opt: List[Dict[str, Any]] = []
             for gname, idxs in groups.items():
+                # Bonferroni：族系 = 同一一级分组内所有列两两比较
+                n_comp = len(idxs) * (len(idxs) - 1) // 2
                 for a in idxs:
                     for b2 in idxs:
                         if a == b2:
@@ -360,11 +379,17 @@ def compute(ds: Dataset, spec: Spec, rows: List[RowSpec], col_defs: List[Column]
                         if res is None:
                             continue
                         z, p = res
-                        case = letter_for(p, letter_rule)
+                        case = letter_for(p, letter_rule, n_comp)
+                        corr = (letter_rule or {}).get("correction", "bonferroni") \
+                            if letter_rule is not None else "none"
+                        p_adj = min(p * n_comp, 1.0) \
+                            if corr == "bonferroni" and n_comp > 1 else p
                         tests_for_opt.append({
                             "option": code, "group": gname,
                             "higher_col": a, "lower_col": b2,
                             "z": round(z, 4), "p": round(p, 6),
+                            "p_adjusted": round(p_adj, 6),
+                            "n_comparisons": n_comp,
                             "letter_case": case or "",
                         })
                         if case:
@@ -711,7 +736,13 @@ def build(spec_path: str, map_path: str, data_path: str, config_path: str,
     if not rows:
         raise RuntimeError("没有任何可出表的题目（检查 rows 配置与 spec 选项）")
 
-    letter_rule = cfg.get("letter_rule")
+    # SPSS 规则默认启用；只有配置里显式写 null 才关闭字母
+    raw_rule = cfg.get("letter_rule", "__DEFAULT__")
+    letter_rule: Optional[Dict[str, Any]] = (
+        {} if raw_rule == "__DEFAULT__" else raw_rule)
+    effective_rule: Dict[str, Any] = (
+        {} if letter_rule is None else
+        {"upper": 0.05, "lower": 0.10, "correction": "bonferroni", **letter_rule})
     td = compute(ds, spec, rows, col_defs, col_members, letter_rule,
                  base_mode=cfg.get("base_mode", "shown"))
 
@@ -740,9 +771,14 @@ def build(spec_path: str, map_path: str, data_path: str, config_path: str,
             "rows": len(rows),
             "data_columns": len(col_defs),
             "letter_rule": letter_rule,
-            "letters_emitted": bool(letter_rule),
-            "letter_note": ("letter_rule 未配置：按契约不生成大小写字母，只输出 z 值与 p 值"
-                            if not letter_rule else "已按 letter_rule 生成字母"),
+            "letter_effective_rule": effective_rule if letter_rule is not None else None,
+            "letters_emitted": letter_rule is not None,
+            "letter_note": (
+                "letter_rule 显式为 null：不生成字母，只输出 z 与 p"
+                if letter_rule is None else
+                f"SPSS 规则：大写 p≤{effective_rule['upper']}、"
+                f"小写 p≤{effective_rule['lower']}、"
+                f"校正={effective_rule['correction']}"),
             "base_mode": cfg.get("base_mode", "shown"),
         },
         "columns": [{"group": c.group, "label": c.label,

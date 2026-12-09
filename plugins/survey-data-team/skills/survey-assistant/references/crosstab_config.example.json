@@ -4,8 +4,8 @@
   "title_tag": true,
   "base_mode": "shown",
 
-  "letter_rule": null,
-  "_letter_rule": "默认 null = 不生成任何字母，只在 stats.json 输出 z 值与 p 值。公司模板的字母大小写规则无法从数据复现（大写 143 / 小写 33，p 值区间重叠），确认前不得启用。确认后填 {\"upper\": 0.05, \"lower\": 0.10} 这类阈值。",
+  "letter_rule": {"upper": 0.05, "lower": 0.10, "correction": "bonferroni"},
+  "_letter_rule": "SPSS 标准规则（默认启用）：大写 p≤upper，小写 p≤lower。correction 可选 bonferroni（默认，p×组内比较对数）或 none。显式设 null 才关闭字母、只输出 z 与 p。题号与标签均为示例，按实际项目替换。",
 
   "column_groups": [
     {

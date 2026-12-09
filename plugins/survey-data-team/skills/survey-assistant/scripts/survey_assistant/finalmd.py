@@ -291,41 +291,33 @@ def parse_cascade(text: str, qs: List[Question]) -> Tuple[int, List[str]]:
 # ----------------------------------------------------------- 自检
 
 def validate_final(qs: List[Question], stats: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
+    """项目无关的结构自检。
+
+    只检查任何问卷都成立的不变量：题号唯一、选项编码唯一、逻辑目标存在、
+    显隐/跳转引用的选项编码在对应题里存在、级联配对的两级题都存在。
+    具体的题号（Q7b / Q6b / S3 等）与业务约定一律不做硬编码检查。
+    """
     byid = {q.id: q for q in qs}
     checks: Dict[str, Any] = {}
 
-    q7b = byid.get("Q7b")
-    checks["Q7b_option6"] = bool(q7b and any(
-        o.code == "6" and "年纪比较大" in o.label for o in q7b.options))
-
-    checks["Q6b_present"] = "Q6b" in byid
-    checks["S3_present"] = "S3" in byid
-    checks["Q4bx_pipe"] = any(r.kind == L_PIPE and r.source == "Q4b"
-                              for r in byid.get("Q4bx", Question("", 0)).logic)
-    checks["Q7ax_pipe"] = any(r.kind == L_PIPE and r.source == "Q7a"
-                              for r in byid.get("Q7ax", Question("", 0)).logic)
-    checks["Q7cx_pipe"] = any(r.kind == L_PIPE and r.source == "Q7c"
-                              for r in byid.get("Q7cx", Question("", 0)).logic)
-    checks["Q11_max3"] = bool(byid.get("Q11") and byid["Q11"].max_choices == 3)
-
-    q2b = byid.get("Q2b")
-    opt_disp = {(q.id, r.option_code) for q in qs for r in q.logic
-                if r.kind == L_DISPLAY and r.option_code}
-    checks["Q2b_6_display"] = ("Q2b", "6") in opt_disp
-    checks["Q2b_1_5_display"] = all(("Q2b", str(i)) in opt_disp for i in range(1, 6))
-
-    q13_expr_ok = False
-    for q in qs:
-        for r in q.logic:
-            if r.kind == L_DISPLAY and r.target == "Q13" and r.expr:
-                refs = {(a, c) for a, c in expr_atoms(r.expr)}
-                q13_expr_ok = ("Q6b", "1") in refs and ("Q6b", "2") in refs
-    checks["Q13_includes_Q6b"] = q13_expr_ok
+    checks["has_questions"] = len(qs) > 0
+    checks["unique_qids"] = len(byid) == len(qs)
+    checks["unique_option_codes"] = all(
+        len({o.code for o in q.options}) == len(q.options) for q in qs)
+    checks["logic_targets_exist"] = all(
+        r.target in byid for q in qs for r in q.logic if r.target)
+    checks["option_refs_valid"] = all(
+        r.option_code in {o.code for o in byid[r.source].options}
+        for q in qs for r in q.logic
+        if r.option_code and r.source in byid)
+    checks["pipe_sources_exist"] = all(
+        r.source in byid for q in qs for r in q.logic
+        if r.kind == L_PIPE and r.source)
 
     warns: List[str] = []
     for k, v in checks.items():
         if not v:
-            warns.append(f"最终版自检未通过：{k}（请人工核对最终版逻辑标注）")
+            warns.append(f"结构自检未通过：{k}（请人工核对最终版逻辑标注）")
     return checks, warns
 
 
@@ -356,7 +348,9 @@ def build_spec(md_path: str) -> Tuple[Spec, Dict[str, Any]]:
     all_user = []
     sec = _section(text, "## 附录 C", "## 附录 D")
     for line in sec.splitlines():
-        if "`S1`" in line and "共" in line:
+        # 通用识别：附录 C 中描述「全员展示/全部展示/共 N 题」的行，
+        # 不依赖任何具体题号（原版写死 `S1`，对非同款问卷失效）
+        if ("全员" in line or "全部展示" in line) and "共" in line:
             all_user = re.findall(r"`([A-Za-z]+\d+[a-z]*)`", line)
             break
     if all_user:

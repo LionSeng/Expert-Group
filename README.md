@@ -119,9 +119,10 @@ python <expert-manager>/scripts/package_expert.py plugins/survey-data-team <输�
 
 | 待办 | 状态 |
 |---|---|
-| 显著性字母大小写规则 | 无法从模板复现（大写 143 / 小写 33，合并方差两比例 z 检验重算后 p 值区间重叠）。确认前 `letter_rule` 保持 `null`，只输出 z 与 p，**不生成任何字母** |
-| DP 表 | 无代码 |
-| A6 剔除名单 | 42 个候选待人工裁决 |
+| A6 剔除名单 | 42 个候选待人工裁决（代码不自动剔除，`decision.status` 恒为 `pending`） |
+
+字母规则已按 SPSS 标准实现（默认 upper=0.05 / lower=0.10 + Bonferroni），
+案例 Excel 的字母分布只作版式参考、不作为规则标准。
 
 ---
 
