@@ -46,7 +46,7 @@ RUN="<SKILL_DIR>/scripts/run.py"       # 执行时替换为真实绝对路径
 python "$RUN" --help                    # 查看全部子命令
 ```
 
-十二个子命令：`industry-plan` / `industry-validate`（A0）/ `simulate`（A-1）/ `platform` / `finalmd` / `pdf` / `pdfxlsx` / `parse` / `align` / `logic-audit`（A3）/ `missing-audit`（A4）/ `text-audit`（A5）/ `summarize`（A6）/ `tables`（A7）。
+十三个子命令：`check`（★ 一次体检）/ `industry-plan` / `industry-validate`（A0）/ `simulate`（A-1）/ `platform` / `finalmd` / `pdf` / `pdfxlsx` / `parse` / `align` / `logic-audit`（A3）/ `missing-audit`（A4）/ `text-audit`（A5）/ `summarize`（A6）/ `tables`（A7）。
 
 ## A0 行业检索 + A-1 模拟数据（新增）
 
@@ -81,7 +81,21 @@ python "$RUN" simulate "<spec.json>" "<map.json>" -o "<out>/模拟数据.xlsx" \
 - `--audit` 自动跑 A3/A4/A5，**硬冲突必须为 0** 才算合格，否则不许交付。
 - 口径不同的数据（如个人收入 vs 家庭收入）必须在 evidence 里声明，不可硬套。
 
-**A3 逻辑审核**（只读 spec，不读数据）：
+**★ 数据体检（推荐，一条命令跑完 A3+A4+A5+A6）**：
+```bash
+python "$RUN" check "<spec.json>" "<map.json>" "<数字版数据.xlsx>" \
+  --text-data "<文字版数据.xlsx>" -o "<输出目录>/体检报告"
+```
+产出 `体检报告.html`（给用户看）+ `体检报告.json`（全量）。
+报告特点：
+- **按问题类型组织**（问卷本身 / 该答没答 / 作答行为 / 开放题 / 数据文件），不按 A3/A4/A5 阶段
+- **全部说人话**：内部规则码翻译成白话标题 +「这是什么」+「你该做什么」；
+  选项编码换成选项文字；列名换成题干
+- 顶部直接给结论：多少样本建议剔除、多少建议复核、分别为什么
+- 样本编号清单可直接复制去过滤数据
+- 数据文件读错（列数不符、双行表头）时**中止并说明原因**，不产出误报
+
+**A3 逻辑审核**（只读 spec，不读数据，仅在要单独看问卷结构时用）：
 ```bash
 python "$RUN" logic-audit "<spec.json>" -o "<输出目录>/a3_flags.json"
 ```

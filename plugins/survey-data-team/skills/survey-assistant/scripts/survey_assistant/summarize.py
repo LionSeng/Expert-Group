@@ -82,7 +82,7 @@ def _dedupe(flags: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]:
 
 def summarize(flag_files: List[str],
               soft_escalate: int = SOFT_ESCALATE) -> Dict[str, Any]:
-    """合并多份 flag 清单并分层。flag_files 顺序不限，stage 以 flag 自身为准。"""
+    """合并多份 flag 清单文件并分层。flag_files 顺序不限，stage 以 flag 自身为准。"""
     raw: List[Dict[str, Any]] = []
     sources: List[Dict[str, Any]] = []
     for p in flag_files:
@@ -96,6 +96,18 @@ def summarize(flag_files: List[str],
             "hard": sum(1 for f in fl if f.get("level") == FLAG_HARD),
             "soft": sum(1 for f in fl if f.get("level") == FLAG_SOFT),
         })
+    return summarize_inline(raw, soft_escalate=soft_escalate, sources=sources)
+
+
+def summarize_inline(raw: List[Dict[str, Any]],
+                     soft_escalate: int = SOFT_ESCALATE,
+                     sources: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    """分层的唯一实现：直接吃内存里的 flag 列表。
+
+    `summarize`（读文件）与 `check`（一次体检，不落盘中间文件）都走这里，
+    避免两份分层逻辑各改各的。
+    """
+    sources = sources or []
 
     flags, dropped = _dedupe(raw)
 

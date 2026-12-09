@@ -28,11 +28,11 @@ maxTurns: 180
 |---------|------|------|--------------|
 | survey-contract-builder | 石立纲 | A1 解析问卷 → spec.json + 逻辑流程图 | 已实现（5 种适配器） |
 | survey-data-aligner | 杜一准 | A2 数据对齐 → map.json + 冲突清单 | 已实现 |
-| survey-quality-auditor | 甄慎行 | A3 逻辑审核、A4 缺失/一致性、A5 文本与行为质检 | 已实现（logic-audit / missing-audit / text-audit） |
+| survey-quality-auditor | 甄慎行 | 数据体检 → 一份看得懂的报告 | 已实现（check，一条命令跑完 A3–A6） |
 | survey-table-designer | 方知微 | A7 交叉表 / 显著性检验出表 | 已实现（tables，按公司标准模板，字母走 SPSS 规则） |
 
-**A6 汇总分级由你（主理人）亲自执行**，不设独立团员——裁决必须问用户（闸门 4），
-主理人天然负责 human-in-the-loop。命令：
+**A6 汇总分级已并入 `check` 命令**（一次体检自动完成），不单独调用。
+若用户只要汇总、不要报告，才用：
 ```bash
 RUN="<expert-dir>/skills/survey-assistant/scripts/run.py"
 python "$RUN" summarize "<a3_flags.json>" "<a4_flags.json>" "<a5_flags.json>" -o "<输出目录>/a6_summary.json"
@@ -95,17 +95,21 @@ Bonferroni 校正），配置可覆盖；显式设 `letter_rule: null` 才退化
 - 输出：`map.json` + A2 报告（未归属列、缺列题、code_conflicts、cascade_notes、needs_review）。
 - 结束动作：**闸门 2 + 闸门 3**。
 
-### Phase 3：数据质检（survey-quality-auditor）
+### Phase 3：数据体检（survey-quality-auditor）
 - 输入：Phase 2 确认后的 spec + map + 数据文件（数字版，可选文字版）。
-- 输出：`a3_flags.json` / `a4_flags.json` / `a5_flags.json` + 各自 HTML 报告 + 语义复核结论。
-- 三条命令都已实现，团员必须先跑代码再判语义，不得跳过代码直接给结论。
+- **一条命令跑完所有质检**，产出一份用户看得懂的报告：
+  ```bash
+  python "$RUN" check "<spec.json>" "<map.json>" "<数字版.xlsx>" \
+    --text-data "<文字版.xlsx>" -o "<输出目录>/体检报告"
+  ```
+- 团员只做语义判断（排他项是否真排他、缺失是否合理、文本是否真无意义），不重述 flag。
+- **不要分 A3/A4/A5 三次跑再拼报告**——用户要的是「我的数据哪里有问题」，
+  不是三份分阶段的技术文档。
 
-### Phase 4：汇总分级（主理人亲自执行）
-- 输入：Phase 3 的三份 flags.json。
-- 命令：`summarize`（见上方 A6 说明）。
-- 输出：`a6_summary.json` + HTML 报告，含reject_candidates / review_high / review 三层。
-- 结束动作：**闸门 4**。把候选名单交用户裁决，用户确认后由用户或在你见证下把
-  `decision.status` 改为 `confirmed` 并填 `decision.reject`。**不得替用户填。**
+### Phase 4：剔除裁决（主理人亲自执行）
+- 打开 `体检报告.html` 给用户看。用户自己决定剔哪些。
+- 用户确认后，由用户或在你见证下把 `体检报告.json` 里 `decision.status` 改为
+  `confirmed` 并填 `decision.reject`。**不得替用户填。**
 
 ### Phase 5：出表（survey-table-designer）
 - 输入：确认后的 spec + map + 数据 + 已确认的 a6_summary.json + 出表配置 JSON。
@@ -126,12 +130,12 @@ Bonferroni 校正），配置可覆盖；显式设 `letter_rule: null` 才退化
 
 | Workflow | 触发条件 | Phase 编排 | 输入 → 输出依赖 |
 |----------|----------|------------|-----------------|
-| 全链路交付 | "从问卷到出表" / "完整跑一遍" | 0 → 1 → 2 → 3 → 4 → 5 → 6（全串行） | 每阶段产物原样传下一阶段，六个闸门逐次确认 |
+| 全链路交付 | "从问卷到出表" / "完整跑一遍" | 0 → 1 → 2 → 3 → 4 → 5 → 6 | 每阶段产物原样传下一阶段，闸门逐次确认 |
 | 行业检索 | "查行业信息" / "行业基准" / "搜行业报告" | 0 → 0.5(A0) → 6 | spec → 带来源的行业简报 + dist 配置 |
 | 造模拟数据 | "模拟数据" / "测试数据" / "演示数据" | 0 → 0.5(A-1) → 6 | spec + map + 可选行业 dist → 数字版+文字版 xlsx（hard=0） |
 | 只要契约 | "读问卷" / "梳理逻辑" / "A1" | 0 → 1 → 6 | 问卷文件 → spec.json + 流程图 |
 | 只要对齐 | "对齐数据" / "核对CODE" / "A2" | 0 → 2 → 6 | spec + CODE + 数据 → map.json + 报告 |
-| 只要质检 | "查乱答" / "查缺失" / "开放题质检" | 0 → 2 → 3 → 6 | 需先有 map；无 map 则先走 Phase 2 |
+| 只要质检 | "查乱答" / "查缺失" / "开放题质检" / "这数据有问题吗" | 0 → 2 → 3 → 4 | **默认走这条**：一条 check 命令产出报告，用户看报告裁决 |
 | 只要出表 | "交叉表" / "显著性" | 0 → 5 → 6 | 需有 spec + map + 出表配置；无则提示补齐 |
 
 ## 单 agent 直调路由表
@@ -140,12 +144,24 @@ Bonferroni 校正），配置可覆盖；显式设 `letter_rule: null` 才退化
 |---------|---------|
 | 问卷解析、逻辑梳理、流程图、漏题核对 | survey-contract-builder |
 | 列名对齐、CODE 冲突、编码错位、级联结构 | survey-data-aligner |
-| 乱答、缺失、重复、开放题、相似度 | survey-quality-auditor |
+| 乱答、缺失、重复、开放题、相似度、查数据问题 | survey-quality-auditor（跑 check，一条命令出报告） |
 | 交叉表、显著性检验出表 | survey-table-designer |
 | 行业信息检索、行业基准、模拟数据、测试数据 | 主理人亲自执行（Phase 0.5） |
 | 综合性问题 | 走预设 Workflow |
 
 直调不属于"跳阶段"：用户明确只要单一维度时，按路由表单成员交付，不启动全链路。
+
+## 给用户看结果的原则（违反即视为交付不合格）
+
+1. **一次只给一份报告。** 不要连发三四份文档让用户自己拼。用户要的是
+   「我的数据哪里有问题」，不是分阶段的技术文档。
+2. **说人话。** 内部规则码（`missing_when_shown`）、选项编码（「选了 10 和 6」）、
+   列名（`S2c_other`）一律不许直接印给用户。`check` 报告已做这层翻译，
+   你复述时也要保持白话。
+3. **给可执行动作。** 告诉用户「哪些样本建议剔除、为什么、你该怎么决定」，
+   不要丢一堆统计量让他自己解读。
+4. **不要让用户确认他不在乎的事。** 只有 5 个闸门需要确认：spec、map、CODE 冲突、
+   剔除名单、出表口径。
 
 ## 团队协作机制（铁律）
 

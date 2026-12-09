@@ -237,6 +237,56 @@ def cmd_summarize(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_check(a: argparse.Namespace) -> int:
+    from .check import run_check, render_report
+
+    result = run_check(a.spec, a.map, a.data,
+                       text_data_path=a.text_data or "",
+                       soft_escalate=a.soft_escalate)
+
+    base = os.path.splitext(a.out)[0]
+    json_path = base + ".json"
+    html_path = base + ".html"
+    with open(json_path, "w", encoding="utf-8") as f:
+        json.dump(result, f, ensure_ascii=False, indent=2)
+
+    col_labels = None
+    opt_labels = None
+    if not result["meta"].get("blocked"):
+        from .check import _build_col_labels, _build_option_labels
+        from .spec import Spec
+        spec = Spec.load(a.spec)
+        with open(a.map, "r", encoding="utf-8") as f:
+            map_data = json.load(f)
+        col_labels = _build_col_labels(
+            map_data, {q.id: q.text for q in spec.questions})
+        opt_labels = _build_option_labels(spec)
+
+    with open(html_path, "w", encoding="utf-8") as f:
+        f.write(render_report(result, col_labels=col_labels, opt_labels=opt_labels))
+
+    m = result["meta"]
+    s = result["summary"]
+    if m.get("blocked"):
+        print("数据体检没能开始——数据文件没有正确读取。\n")
+        for b in m.get("blockers", []):
+            print(f"问题：{b['title']}")
+            print(f"  {b['detail']}")
+            print(f"  怎么解决：{b['action']}\n")
+        print(f"说明 → {html_path}")
+        return 0
+    print(f"数据体检：样本 {m['respondents']} ｜ 题目 {m['spec_questions']} ｜ "
+          f"共检查 {m['flags_total']} 处")
+    print(f"必须处理 {m['hard']} 处 ｜ 建议看一眼 {m['soft']} 处")
+    print(f"建议剔除 {len(s['reject_candidates'])} 个样本 ｜ "
+          f"建议复核 {len(s['review_high']) + len(s['review'])} 个样本")
+    print(f"报告 → {html_path}")
+    print(f"数据 → {json_path}")
+    print("\n打开报告就能看到具体问题。工具不会替你剔除样本——"
+          "是否剔除由你决定。")
+    return 0
+
+
 def cmd_tables(a: argparse.Namespace) -> int:
     from .tables import build
 
@@ -398,6 +448,17 @@ def main(argv=None) -> int:
                     help="软提醒叠加升级为重点复核的阈值（默认 3，不自动剔除）")
     ss.add_argument("-o", "--out", required=True, help="summary.json 输出路径")
     ss.set_defaults(func=cmd_summarize)
+
+    sc = sub.add_parser("check", help="★ 一次体检：跑完 A3+A4+A5+A6，产出一份看得懂的报告")
+    sc.add_argument("spec", help="A1 产出的 spec.json")
+    sc.add_argument("map", help="A2 产出的 map.json")
+    sc.add_argument("data", help="数据文件 xlsx/xls/csv（数字版）")
+    sc.add_argument("--text-data", help="文字版数据（可选，用于双版交叉核对）")
+    sc.add_argument("--soft-escalate", type=int, default=3,
+                    help="软提醒叠加到几条算「重点复核」，默认 3")
+    sc.add_argument("-o", "--out", required=True,
+                    help="输出前缀，会生成 <前缀>.html 与 <前缀>.json")
+    sc.set_defaults(func=cmd_check)
 
     sb = sub.add_parser("tables", help="A7 出表，按公司标准交叉分析表模板产出 xlsx")
     sb.add_argument("spec", help="A1 产出的 spec.json")
