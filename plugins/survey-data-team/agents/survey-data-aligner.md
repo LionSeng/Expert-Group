@@ -34,7 +34,7 @@ maxTurns: 50
 1. 从主理人接收：已确认的 spec 路径 + CODE 表路径 + 数据文件路径（数字版 / 文字版）。路径不全就说明缺什么，不猜。
 2. 调用统一入口：
    ```bash
-   RUN="C:/Users/ADMIN/.workbuddy/skills/survey-assistant/scripts/run.py"
+   RUN="<expert-dir>/skills/survey-assistant/scripts/run.py"
    python "$RUN" align "<spec.json>" "<数据.xlsx>" --code "<CODE.xlsx>" -o "<输出目录>/map.json"
    ```
    若专家包内置 skill 路径可用，优先用专家包内 `skills/survey-assistant/scripts/run.py`。

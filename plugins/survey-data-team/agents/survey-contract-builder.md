@@ -34,7 +34,7 @@ maxTurns: 50
 1. 读取源文件路径，按格式选命令（不确定格式时先探测，不要默认用 `parse`）。
 2. 调用统一入口 `scripts/run.py`，产物写到用户指定的输出目录，不要切到 skill 目录。
    ```bash
-   RUN="C:/Users/ADMIN/.workbuddy/skills/survey-assistant/scripts/run.py"
+   RUN="<expert-dir>/skills/survey-assistant/scripts/run.py"
    python "$RUN" finalmd "<最终版_逻辑标注.md>" -o "<输出目录>" --stem <项目名>
    python "$RUN" platform "<题目表.xlsx>" --eq "<equation.xlsx>" -o "<输出目录>" --stem <项目名>
    python "$RUN" pdf "<原始.pdf>" -o "<输出目录>" --stem <项目名>
