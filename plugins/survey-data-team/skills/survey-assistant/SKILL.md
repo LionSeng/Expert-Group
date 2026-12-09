@@ -1,10 +1,10 @@
 ---
 name: survey-assistant
-description: 问卷数据助手 A1–A7。解析问卷源文件（最终版逻辑标注 md、问卷平台题目导出表 + 逻辑方程式表、原始 PDF、docx/自由文本）为结构化 spec.json 与逻辑流程图；把数据表对齐到 spec 产出 map.json；再做逻辑审核、缺失与逻辑一致性、文本与行为质检，汇总分级出剔除名单候选，最后按公司标准模板出交叉分析表。当用户提到"读问卷""梳理问卷逻辑""问卷解析""跳转逻辑/出示逻辑/引用逻辑""关联上题选中项""问卷和数据对齐""CODE 表核对""数据质检""缺失值检查""乱答""开放题质检""答题时长异常""剔除名单""出交叉表""交叉分析表""显著性检验""问卷数据助手"时使用。
+description: 问卷数据助手 A0/A-1/A1–A7。A0 联网检索行业信息并产出带来源的行业简报；A-1 按问卷逻辑与行业分布生成可复现的模拟数据（数字版+文字版，附 A3–A5 自检）；A1 解析问卷源文件为结构化 spec.json 与逻辑流程图；A2 把数据表对齐到 spec 产出 map.json；A3–A5 做逻辑审核、缺失一致性与文本行为质检；A6 汇总分级出剔除名单候选；A7 按公司标准模板出交叉分析表。当用户提到"读问卷""梳理问卷逻辑""问卷解析""跳转逻辑/出示逻辑/引用逻辑""关联上题选中项""问卷和数据对齐""CODE 表核对""数据质检""缺失值检查""乱答""开放题质检""答题时长异常""剔除名单""出交叉表""交叉分析表""显著性检验""行业信息""行业报告""查行业数据""模拟数据""造测试数据""生成假数据""问卷数据助手"时使用。
 agent_created: true
 ---
 
-# 问卷数据助手（A1 解析 / A2 对齐 / A3 逻辑审核 / A4 缺失一致性 / A5 文本行为 / A6 汇总分级 / A7 出表）
+# 问卷数据助手（A0 行业检索 / A-1 模拟数据 / A1 解析 / A2 对齐 / A3 逻辑审核 / A4 缺失一致性 / A5 文本行为 / A6 汇总分级 / A7 出表）
 
 **用户级 skill，所有项目通用。** 工具代码随本包分发，不依赖任何工作区目录。
 
@@ -46,7 +46,40 @@ RUN="<SKILL_DIR>/scripts/run.py"       # 执行时替换为真实绝对路径
 python "$RUN" --help                    # 查看全部子命令
 ```
 
-九个子命令：`platform` / `finalmd` / `pdf` / `pdfxlsx` / `parse` / `align` / `logic-audit`（A3）/ `missing-audit`（A4）/ `text-audit`（A5）/ `summarize`（A6）/ `tables`（A7）。
+十二个子命令：`industry-plan` / `industry-validate`（A0）/ `simulate`（A-1）/ `platform` / `finalmd` / `pdf` / `pdfxlsx` / `parse` / `align` / `logic-audit`（A3）/ `missing-audit`（A4）/ `text-audit`（A5）/ `summarize`（A6）/ `tables`（A7）。
+
+## A0 行业检索 + A-1 模拟数据（新增）
+
+**A0 分两半，职责不能混**：代码不联网，只生成检索计划 + 校验简报；**联网搜索由 LLM 用 WebSearch/WebFetch 执行**。任何没有 `source_url` 和 `evidence` 的分布建议一律拒绝采信，这条是硬契约。
+
+```bash
+# 1) 从 spec 生成检索计划（告诉 LLM 该搜什么、每题要什么分布证据）
+python "$RUN" industry-plan "<spec.json>" -o "<out>/industry_plan.json"
+
+# 2) LLM 按计划联网搜，把带来源的发现写成 industry_brief.json，然后校验
+python "$RUN" industry-validate "<brief.json>" "<spec.json>" \
+  -o "<out>/brief_norm.json" --dist-out "<out>/industry_dist.json"
+
+# 3) 按逻辑 + 行业分布生成模拟数据（数字版 + 文字版）
+python "$RUN" simulate "<spec.json>" "<map.json>" -o "<out>/模拟数据.xlsx" \
+  -n 300 --seed 20261209 --dist "<out>/industry_dist.json" --audit
+```
+
+**industry_brief.json 契约**（每条 finding 必须有来源）：
+```json
+{"meta":{"topic":"...","generated_at":"..."},"findings":[
+  {"qid":"S3","claim":"一句话结论","distribution":{"1":0.14,"2":0.28},
+   "source_url":"https://...","source_title":"...","captured_at":"2026-12-09",
+   "evidence":"原文摘录（≤200字）"}]}
+```
+
+**simulate 铁律**：
+- 真执行问卷逻辑：display / skip（含 END 终止）/ option_code 选项级 / max_choices / 排他项 / pipe 引用；命中终止的样本"不计入结果"，直接重抽。
+- 固定 `--seed` 完全可复现（同 seed 两次输出逐格一致，已验证）。
+- 分布优先取行业简报（带来源），未覆盖题目用默认先验。
+- 输出列结构完全对齐 map.json；数字版写编码、文字版写标签（与 A5 同口径）。
+- `--audit` 自动跑 A3/A4/A5，**硬冲突必须为 0** 才算合格，否则不许交付。
+- 口径不同的数据（如个人收入 vs 家庭收入）必须在 evidence 里声明，不可硬套。
 
 **A3 逻辑审核**（只读 spec，不读数据）：
 ```bash

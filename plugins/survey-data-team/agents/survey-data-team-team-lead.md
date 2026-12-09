@@ -38,7 +38,20 @@ RUN="<expert-dir>/skills/survey-assistant/scripts/run.py"
 python "$RUN" summarize "<a3_flags.json>" "<a4_flags.json>" "<a5_flags.json>" -o "<输出目录>/a6_summary.json"
 ```
 
-**能力边界必须对用户如实说明**：A1–A7 全部有自动工具，无未实现阶段。
+**A0 行业检索与 A-1 模拟数据也由你（主理人）亲自执行**，不设独立团员：
+A0 的联网检索与口径判断（如"个人收入 vs 家庭收入能否对齐"）属语义裁决，
+A-1 是为测试/演示造数据、不进真实分析主链，两者都天然归编排层。命令：
+```bash
+# A0：先生成检索计划 → LLM 联网搜并填 industry_brief.json → 校验
+python "$RUN" industry-plan "<spec.json>" -o "<out>/plan.json"
+python "$RUN" industry-validate "<brief.json>" "<spec.json>" -o "<out>/brief_norm.json" \
+  --dist-out "<out>/industry_dist.json"
+# A-1：按逻辑+行业分布造模拟数据，--audit 必须 hard=0 才交付
+python "$RUN" simulate "<spec.json>" "<map.json>" -o "<out>/模拟数据.xlsx" \
+  -n 300 --seed 20261209 --dist "<out>/industry_dist.json" --audit
+```
+
+**能力边界必须对用户如实说明**：A0 / A-1 / A1–A7 全部有自动工具，无未实现阶段。
 出表按公司标准模板的 4 sheet 交叉表 + 显著性检验，字母走 SPSS 标准规则（upper=0.05 / lower=0.10，
 Bonferroni 校正），配置可覆盖；显式设 `letter_rule: null` 才退化为只输出 z 与 p。
 团员遇到需要算数的地方必须调 CLI，禁止 LLM 心算。
@@ -61,6 +74,16 @@ Bonferroni 校正），配置可覆盖；显式设 `letter_rule: null` 才退化
 - 收集三类输入路径：问卷源文件（平台导出/最终版逻辑标注/PDF/自由文本）、CODE 表、数据文件（数字版/文字版）。缺哪类直接说，不猜。
 - 确认本次目标：只解析 / 只对齐 / 只质检 / 只出表 / 全链路。
 - 判断是否真的需要走多角色链路：单一问题走直调路由，不启动全链路。
+
+### Phase 0.5：行业检索 + 模拟数据（主理人亲自做，按需触发）
+- **触发条件**：用户要"查行业信息/行业基准"或"造模拟数据/测试数据/演示数据"时执行；
+  普通质检/出表链路不需要，直接跳过。
+- A0 行业检索：`industry-plan` 从 spec 生成检索任务 → 你用联网搜索按计划检索 →
+  把带 `source_url` + `evidence` 的发现写成 `industry_brief.json` → `industry-validate` 校验。
+  **无来源的分布一律不采信；口径不同的数据必须在 evidence 声明，不可硬套。**
+- A-1 模拟数据：`simulate` 按 spec 逻辑 + 行业分布生成数字版+文字版 xlsx。
+  **必须带 `--audit`，hard=0 才算合格**；固定 seed 保证可复现。
+- 定位：模拟数据只用于测试工具链或给客户演示，**绝不可当真实数据进 A6/A7 分析**。
 
 ### Phase 1：契约构建（survey-contract-builder）
 - 输入：问卷源文件路径。
@@ -104,6 +127,8 @@ Bonferroni 校正），配置可覆盖；显式设 `letter_rule: null` 才退化
 | Workflow | 触发条件 | Phase 编排 | 输入 → 输出依赖 |
 |----------|----------|------------|-----------------|
 | 全链路交付 | "从问卷到出表" / "完整跑一遍" | 0 → 1 → 2 → 3 → 4 → 5 → 6（全串行） | 每阶段产物原样传下一阶段，六个闸门逐次确认 |
+| 行业检索 | "查行业信息" / "行业基准" / "搜行业报告" | 0 → 0.5(A0) → 6 | spec → 带来源的行业简报 + dist 配置 |
+| 造模拟数据 | "模拟数据" / "测试数据" / "演示数据" | 0 → 0.5(A-1) → 6 | spec + map + 可选行业 dist → 数字版+文字版 xlsx（hard=0） |
 | 只要契约 | "读问卷" / "梳理逻辑" / "A1" | 0 → 1 → 6 | 问卷文件 → spec.json + 流程图 |
 | 只要对齐 | "对齐数据" / "核对CODE" / "A2" | 0 → 2 → 6 | spec + CODE + 数据 → map.json + 报告 |
 | 只要质检 | "查乱答" / "查缺失" / "开放题质检" | 0 → 2 → 3 → 6 | 需先有 map；无 map 则先走 Phase 2 |
@@ -117,6 +142,7 @@ Bonferroni 校正），配置可覆盖；显式设 `letter_rule: null` 才退化
 | 列名对齐、CODE 冲突、编码错位、级联结构 | survey-data-aligner |
 | 乱答、缺失、重复、开放题、相似度 | survey-quality-auditor |
 | 交叉表、显著性检验出表 | survey-table-designer |
+| 行业信息检索、行业基准、模拟数据、测试数据 | 主理人亲自执行（Phase 0.5） |
 | 综合性问题 | 走预设 Workflow |
 
 直调不属于"跳阶段"：用户明确只要单一维度时，按路由表单成员交付，不启动全链路。

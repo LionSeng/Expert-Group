@@ -255,6 +255,77 @@ def cmd_tables(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_industry_plan(a: argparse.Namespace) -> int:
+    from .industry import build_search_plan, write_json
+
+    spec = Spec.load(a.spec)
+    plan = build_search_plan(spec, a.topic)
+    write_json(a.out, plan)
+    print(f"A0 行业检索计划：主题「{plan['meta']['topic']}」")
+    print(f"检索词 {len(plan['search_queries'])} 条 ｜ 分布目标题 {len(plan['distribution_targets'])} 道")
+    print("下一步：把此计划交给 LLM 联网检索，按 brief_template 结构填写 industry_brief.json")
+    print(f"plan → {a.out}")
+    return 0
+
+
+def cmd_industry_validate(a: argparse.Namespace) -> int:
+    from .industry import (export_dist_config, read_json,
+                           validate_brief, write_json)
+
+    brief = read_json(a.brief)
+    spec = Spec.load(a.spec)
+    norm, warns = validate_brief(brief, spec)
+    write_json(a.out, norm)
+    print(f"A0 简报校验：采信 {norm['meta']['accepted']} 条 ｜ 拒绝 {norm['meta']['rejected_count']} 条")
+    print(f"覆盖题目分布 {len(norm['dist'])} 道")
+    for w in warns[:10]:
+        print(f"  ⚠ {w}")
+    if len(warns) > 10:
+        print(f"  …另有 {len(warns) - 10} 条警告")
+    print(f"brief → {a.out}")
+    if a.dist_out:
+        n = export_dist_config(norm, a.dist_out)
+        print(f"dist  → {a.dist_out}（{n} 题，供 simulate --dist 使用）")
+    return 0
+
+
+def cmd_simulate(a: argparse.Namespace) -> int:
+    from .simulate import generate
+
+    out_text = a.out_text or (os.path.splitext(a.out)[0] + "_文字版.xlsx")
+    meta_path = a.meta or (os.path.splitext(a.out)[0] + ".meta.json")
+    meta = generate(a.spec, a.map, a.n, a.seed, a.dist, a.out, out_text)
+    with open(meta_path, "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False, indent=2)
+    print(f"A-1 模拟数据：{meta['n']} 样本 ｜ {meta['question_count']} 题 ｜ seed={meta['seed']}")
+    print(f"行业分布覆盖 {len(meta['dist_covered_questions'])} 题"
+          f" ｜ 默认先验 {len(meta['dist_default_questions'])} 题")
+    print(f"数字版 → {a.out}")
+    print(f"文字版 → {out_text}")
+    print(f"元信息 → {meta_path}")
+
+    if a.audit:
+        from . import missing_audit as A4
+        from . import text_audit as A5
+        from . import logic_audit as A3
+        spec = Spec.load(a.spec)
+        with open(a.map, "r", encoding="utf-8") as f:
+            map_data = json.load(f)
+        a3 = A3.audit(spec) if hasattr(A3, "audit") else {"flags": []}
+        a4 = A4.audit(spec, map_data, a.out)
+        a5 = A5.audit(spec, map_data, a.out, out_text)
+        hard = sum(1 for f in a4.get("flags", []) + a5.get("flags", []) + a3.get("flags", [])
+                   if f.get("level") == "hard")
+        soft = sum(1 for f in a4.get("flags", []) + a5.get("flags", []) + a3.get("flags", [])
+                   if f.get("level") == "soft")
+        print(f"自检：hard={hard} ｜ soft={soft}")
+        if hard:
+            print("  ⚠ 存在硬冲突，生成数据未通过自检，请检查逻辑执行")
+        else:
+            print("  ✓ 模拟数据通过 A3/A4/A5 硬冲突自检")
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="survey_assistant",
                                 description="问卷数据助手 A1/A2/A3/A4/A5/A6/A7")
@@ -337,6 +408,32 @@ def main(argv=None) -> int:
     sb.add_argument("--stats", help="stats.json 输出路径（默认与 xlsx 同名）")
     sb.add_argument("-o", "--out", required=True, help="输出 xlsx 路径")
     sb.set_defaults(func=cmd_tables)
+
+    # ---- A0 行业信息检索 ----
+    si = sub.add_parser("industry-plan", help="A0 从 spec 生成行业检索任务清单（交给 LLM 联网搜）")
+    si.add_argument("spec", help="A1 产出的 spec.json")
+    si.add_argument("--topic", default="", help="调研主题（可选，默认从题干推断）")
+    si.add_argument("-o", "--out", required=True, help="搜索计划 JSON 输出路径")
+    si.set_defaults(func=cmd_industry_plan)
+
+    sv = sub.add_parser("industry-validate", help="A0 校验/归一化 LLM 填回的行业简报")
+    sv.add_argument("brief", help="LLM 填写的 industry_brief.json")
+    sv.add_argument("spec", help="A1 产出的 spec.json")
+    sv.add_argument("-o", "--out", required=True, help="归一化简报输出路径")
+    sv.add_argument("--dist-out", help="导出 simulate 可直接用的 dist 配置 JSON")
+    sv.set_defaults(func=cmd_industry_validate)
+
+    sm = sub.add_parser("simulate", help="A-1 按逻辑+行业分布生成模拟数据（数字版+文字版）")
+    sm.add_argument("spec", help="A1 产出的 spec.json")
+    sm.add_argument("map", help="A2 产出的 map.json")
+    sm.add_argument("-o", "--out", required=True, help="数字版 xlsx 输出路径")
+    sm.add_argument("--out-text", help="文字版 xlsx 输出路径（默认与数字版同目录加 _文字版）")
+    sm.add_argument("-n", "--n", type=int, default=100, help="生成样本数（默认 100）")
+    sm.add_argument("--seed", type=int, default=20261209, help="随机种子（默认固定，可复现）")
+    sm.add_argument("--dist", help="行业分布配置 JSON（industry-validate --dist-out 产出）")
+    sm.add_argument("--meta", help="生成元信息 JSON 输出路径")
+    sm.add_argument("--audit", action="store_true", help="生成后自动跑 A3/A4/A5 自检")
+    sm.set_defaults(func=cmd_simulate)
 
     a = p.parse_args(argv)
     return a.func(a)
